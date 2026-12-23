@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator QC Dashboard</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --surface:#fff; --line:#e4e7ec; --ink:#1a1d24; --muted:#6b7280;
+    --MAGENTA:#C026A6; --GREEN:#2E9E5B; --YELLOW:#C98A00; --CYAN:#1565C0; --WHITE:#6B7280;
+    --accent:#2b59ff; --radius:12px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#0f1115; --surface:#171a21; --line:#272b34; --ink:#e8eaed; --muted:#9aa0aa;
+      --MAGENTA:#E05FC4; --GREEN:#4CC27C; --YELLOW:#E0A83A; --CYAN:#5B9BEC; --WHITE:#9aa0aa; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 22px;border-bottom:1px solid var(--line);background:var(--surface)}
+  header h1{font-size:17px;margin:0;font-weight:650}
+  .sw{margin-left:auto;display:flex;gap:10px;align-items:center}
+  .toggle{display:flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--surface);user-select:none}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--WHITE)}
+  .toggle.on .dot{background:var(--GREEN)}
+  .toggle.off .dot{background:#d14343}
+  main{padding:22px;max-width:1180px;margin:0 auto}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .kpi .v{font-size:26px;font-weight:700;letter-spacing:-.5px}
+  .kpi .l{color:var(--muted);font-size:12px;margin-top:2px}
+  .bar{height:9px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:10px}
+  .bar>i{display:block;height:100%;background:var(--accent);border-radius:999px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 2px 10px}
+  .tierrow{display:flex;align-items:center;gap:12px;margin:9px 0}
+  .tierrow .nm{width:92px;font-weight:600;display:flex;align-items:center;gap:7px}
+  .chip{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
+  .tbar{flex:1;height:22px;background:var(--line);border-radius:6px;overflow:hidden}
+  .tbar>i{display:block;height:100%;border-radius:6px}
+  .tierrow .ct{width:118px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  .filters{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+  input,select,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  button{cursor:pointer}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);font-size:13px}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:0}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+  .pill .chip{width:9px;height:9px}
+  a{color:var(--accent);text-decoration:none}
+  .mut{color:var(--muted)}
+  .runs{font-size:12px;color:var(--muted)}
+  .runs div{padding:3px 0;border-bottom:1px dashed var(--line)}
+  .pg{display:flex;gap:8px;align-items:center;margin-top:12px;justify-content:flex-end;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Creator QC Dashboard</h1>
+  <span class="mut" id="sub">loading…</span>
+  <div class="sw">
+    <div class="toggle" id="tFetch" onclick="toggle('fetch_enabled')"><span class="dot"></span><span>Fetch</span></div>
+    <div class="toggle" id="tGrade" onclick="toggle('grade_enabled')"><span class="dot"></span><span>Grade</span></div>
+  </div>
+</header>
+<main>
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <h2 style="margin:0">Progress</h2><span class="mut" id="pct"></span>
+    </div>
+    <div class="bar"><i id="prog" style="width:0%"></i></div>
+    <div class="mut" style="margin-top:6px;font-size:12px" id="progtxt"></div>
+  </div>
+
+  <h2>Tier distribution <span class="mut" style="text-transform:none;letter-spacing:0">(of graded)</span></h2>
+  <div class="card" id="tiers"></div>
+
+  <h2>Find creators</h2>
+  <div class="filters">
+    <select id="fTier"><option value="">All tiers</option>
+      <option>MAGENTA</option><option>GREEN</option><option>YELLOW</option><option>CYAN</option><option>WHITE</option></select>
+    <input id="fNiche" placeholder="niche">
+    <input id="fCity" placeholder="city">
+    <input id="fQ" placeholder="search name / handle">
+    <select id="fStatus"><option value="">Any status</option>
+      <option>pending</option><option>fetched</option><option>graded</option><option>error</option></select>
+    <button class="primary" onclick="load(0)">Apply</button>
+    <button onclick="doExportXlsx()">Export Excel (coloured)</button>
+    <button onclick="doExport()">Export CSV</button>
+  </div>
+  <table id="tbl"><thead><tr>
+    <th>Handle</th><th>Name</th><th>Followers</th><th>Niche</th><th>City</th><th>Tier</th><th>Conf.</th><th>Status</th>
+  </tr></thead><tbody id="rows"></tbody></table>
+  <div class="pg"><span id="pginfo"></span>
+    <button onclick="load(page-1)">Prev</button><button onclick="load(page+1)">Next</button></div>
+
+  <h2>Recent activity</h2>
+  <div class="card runs" id="runs"></div>
+</main>
+<script>
+const TIERS=['MAGENTA','GREEN','YELLOW','CYAN','WHITE'];
+const col=t=>getComputedStyle(document.documentElement).getPropertyValue('--'+t).trim();
+const fmt=n=>n==null?'':(+n).toLocaleString();
+let page=0, ctrl={};
+
+async function stats(){
+  const s=await (await fetch('/api/stats')).json();
+  ctrl=s.control;
+  document.getElementById('sub').textContent=
+    `${fmt(s.total)} creators · ${fmt(s.graded)} graded · ${s.perHour.fetched}/hr fetched · ${s.perHour.graded}/hr graded`;
+  setTog('tFetch',ctrl.fetch_enabled); setTog('tGrade',ctrl.grade_enabled);
+
+  const st=s.status||{};
+  const k=[['Total',s.total],['Pending',st.pending||0],['Fetched',st.fetched||0],
+           ['Graded',s.graded],['Errors',st.error||0]];
+  document.getElementById('kpis').innerHTML=k.map(([l,v])=>
+    `<div class="card kpi"><div class="v">${fmt(v)}</div><div class="l">${l}</div></div>`).join('');
+
+  const done=s.graded, pct=s.total?done/s.total*100:0;
+  document.getElementById('prog').style.width=pct.toFixed(1)+'%';
+  document.getElementById('pct').textContent=pct.toFixed(1)+'%';
+  const remain=s.total-done, rate=s.perHour.graded||s.perHour.fetched||0;
+  document.getElementById('progtxt').textContent=
+    `${fmt(remain)} to go` + (rate?` · ~${Math.ceil(remain/rate/24)} days left at ${rate}/hr`:'');
+
+  const tv=s.tiers||{}, gt=TIERS.reduce((a,t)=>a+(tv[t]||0),0)||1, mx=Math.max(1,...TIERS.map(t=>tv[t]||0));
+  document.getElementById('tiers').innerHTML=TIERS.map(t=>{
+    const n=tv[t]||0;
+    return `<div class="tierrow"><div class="nm"><span class="chip" style="background:${col(t)}"></span>${t}</div>
+      <div class="tbar"><i style="width:${n/mx*100}%;background:${col(t)}"></i></div>
+      <div class="ct">${fmt(n)} · ${(n/gt*100).toFixed(1)}%</div></div>`;}).join('');
+
+  document.getElementById('runs').innerHTML=(s.recent||[]).map(r=>
+    `<div><b>${r.kind}</b> ✓${r.ok} ✕${r.failed} <span class="mut">${new Date(r.at).toLocaleTimeString()}</span>
+     ${r.detail?`<span style="color:#d14343">${r.detail}</span>`:''}</div>`).join('')||'<div>no runs yet</div>';
+}
+function setTog(id,on){const e=document.getElementById(id);e.classList.toggle('on',on);e.classList.toggle('off',!on);}
+async function toggle(key){
+  const v=!ctrl[key];
+  await fetch('/api/control',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({[key]:v})});
+  ctrl[key]=v; setTog(key==='fetch_enabled'?'tFetch':'tGrade',v);
+}
+
+function qs(){
+  const p=new URLSearchParams();
+  const g=id=>document.getElementById(id).value.trim();
+  if(g('fTier'))p.set('tier',g('fTier')); if(g('fNiche'))p.set('niche',g('fNiche'));
+  if(g('fCity'))p.set('city',g('fCity')); if(g('fQ'))p.set('q',g('fQ')); if(g('fStatus'))p.set('status',g('fStatus'));
+  return p;
+}
+async function load(p){
+  page=Math.max(0,p); const q=qs(); q.set('page',page); q.set('limit',50);
+  const d=await (await fetch('/api/creators?'+q)).json();
+  document.getElementById('rows').innerHTML=d.rows.map(r=>{
+    const tier=r.tier?`<span class="pill"><span class="chip" style="background:${col(r.tier)}"></span>${r.tier}</span>`:'<span class="mut">—</span>';
+    return `<tr>
+      <td><a href="https://instagram.com/${r.username}" target="_blank">@${r.username}</a></td>
+      <td>${r.full_name||''}</td><td>${fmt(r.followers)}</td><td>${r.niche||''}</td><td>${r.city||''}</td>
+      <td>${tier}</td><td>${r.confidence!=null?(r.confidence*100).toFixed(0)+'%':''}</td>
+      <td class="mut">${r.status}</td></tr>`;}).join('')||'<tr><td colspan="8" class="mut">no rows</td></tr>';
+  document.getElementById('pginfo').textContent=`${page*50+1}–${Math.min((page+1)*50,d.total)} of ${fmt(d.total)}`;
+}
+function doExport(){const q=qs();location.href='/api/export?'+q;}
+function doExportXlsx(){const q=qs();location.href='/api/export-xlsx?'+q;}
+
+stats(); load(0); setInterval(stats,5000);
+</script>
+</body>
+</html>
